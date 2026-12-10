@@ -361,6 +361,13 @@ textarea#noteInput:focus {
       width: 100%;
     }
   }
+  #bloomCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    cursor: pointer;
+}
 </style>
 </head>
 <body>
@@ -456,41 +463,15 @@ let mappedPoints = [];
 let startTime = performance.now() / 1000;
 let loadError = "";
 
-function getGridMetrics(width) {
-  if (width < 480) {
+
+function getGridMetrics() {
     return {
-      cellWidth: 2,
-      cellHeight: 4,
-      fontSpec: '4px Consolas, "Courier New", monospace',
-      heightFraction: 0.80,
-      widthFraction: 0.95
+        cellWidth: 3.6,
+        cellHeight: 7.2,
+        fontSpec: '6px Consolas, "Courier New", monospace',
+        heightFraction: 0.88,
+        widthFraction: 0.92
     };
-  }
-  if (width < 768) {
-    return {
-      cellWidth: 2.5,
-      cellHeight: 5,
-      fontSpec: '4.8px Consolas, "Courier New", monospace',
-      heightFraction: 0.84,
-      widthFraction: 0.94
-    };
-  }
-  if (width >= 1600) {
-    return {
-      cellWidth: 4.5,
-      cellHeight: 9,
-      fontSpec: '7.5px Consolas, "Courier New", monospace',
-      heightFraction: 0.88,
-      widthFraction: 0.90
-    };
-  }
-  return {
-    cellWidth: 3.5,
-    cellHeight: 7,
-    fontSpec: '6px Consolas, "Courier New", monospace',
-    heightFraction: 0.88,
-    widthFraction: 0.92
-  };
 }
 // === Configure UI Mode (Creator vs. Friend) ===
 function initEnvelopeMode() {
@@ -747,14 +728,15 @@ function computeLayout(rows, cols, rawH, rawW, heightFraction, widthFraction) {
   return { scale, offsetR, offsetC };
 }
 
-function resizeCanvas() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const width = window.innerWidth;
-  const height = window.innerHeight;
 
-  canvas.width = Math.floor(width * dpr);
-  canvas.height = Math.floor(height * dpr);
-  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = canvas.getBoundingClientRect();
+
+    canvas.width = Math.round(rect.width * dpr);
+    canvas.height = Math.round(rect.height * dpr);
+
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
 
 // === Load HTML ASCII File ===
@@ -789,10 +771,18 @@ function restartTimelapse() {
 
 // === Main Animation Loop ===
 function animateTimelapse(nowMs) {
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const { cellWidth, cellHeight, fontSpec, heightFraction, widthFraction } = getGridMetrics(width);
+  const rect = canvas.getBoundingClientRect();
 
+const width = rect.width;
+const height = rect.height;
+
+const {
+    cellWidth,
+    cellHeight,
+    fontSpec,
+    heightFraction,
+    widthFraction
+} = getGridMetrics();
   const cols = Math.max(1, Math.floor(width / cellWidth));
   const rows = Math.max(1, Math.floor(height / cellHeight));
 
