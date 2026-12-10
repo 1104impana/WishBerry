@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bloom — Timelapse ASCII Flower</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #000000;
+    overflow: hidden;
+    font-family: Consolas, "Courier New", monospace;
+    user-select: none;
+  }
+
+  #bloomCanvas {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    background: #000000;
+    cursor: pointer;
+  }
+
+  /* Left Flower Switcher */
+  .flower-options {
+    position: fixed;
+    top: 28px;
+    left: 28px;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .flower-options button {
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    opacity: 0.65;
+    transition: transform 0.25s ease, opacity 0.25s ease;
+  }
+
+  .flower-options button:hover,
+  .flower-options button.active {
+    transform: scale(1.22);
+    opacity: 1;
+  }
+
+  .flower-options button img {
+    width: 28px;
+    height: 28px;
+    object-fit: contain;
+    display: block;
+  }
+
+  /* Top-Right Action Button (Add Envelope / Open Letter) */
+  .envelope-trigger {
+    position: fixed;
+    top: 28px;
+    right: 28px;
+    z-index: 15;
+    background: rgba(255, 255, 255, 0.08);
+    color: #f5e6d3;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 10px 18px;
+    font-family: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    backdrop-filter: blur(6px);
+    transition: background 0.25s ease, transform 0.25s ease;
+  }
+
+  .envelope-trigger:hover {
+    background: rgba(255, 255, 255, 0.16);
+    transform: translateY(-1px);
+  }
+
+  /* Modal Overlay for Writing & Reading Notes */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 30;
+    background: rgba(0, 0, 0, 0.72);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .envelope-card {
+    width: 100%;
+    max-width: 440px;
+    background: #141216;
+    border: 1px solid rgba(255, 214, 186, 0.25);
+    border-radius: 14px;
+    padding: 24px;
+    color: #f7ede2;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
+    user-select: text;
+  }
+
+  .envelope-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 14px;
+  }
+
+  .envelope-header h2 {
+    font-size: 15px;
+    font-weight: 600;
+    color: #ffd6ba;
+    letter-spacing: 0.4px;
+  }
+
+  .close-btn {
+    background: transparent;
+    border: none;
+    color: #aaa;
+    font-size: 20px;
+    cursor: pointer;
+    line-height: 1;
+  }
+
+  .close-btn:hover {
+    color: #fff;
+  }
+
+  textarea#noteInput {
+    width: 100%;
+    height: 150px;
+    background: #0c0b0e;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 12px;
+    color: #f7ede2;
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.5;
+    resize: none;
+    outline: none;
+  }
+
+  textarea#noteInput:focus {
+    border-color: #ff85a1;
+  }
+
+  .modal-actions {
+    margin-top: 14px;
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+  }
+
+  .primary-btn {
+    background: #ff5d8f;
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 9px 16px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s ease;
+  }
+
+  .primary-btn:hover {
+    background: #ff759f;
+  }
+
+  .share-box {
+    margin-top: 14px;
+    padding-top: 14px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    display: none;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .share-box.visible {
+    display: flex;
+  }
+
+  .share-box label {
+    font-size: 11px;
+    color: #b8b8b8;
+  }
+
+  .share-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .share-row input {
+    flex: 1;
+    background: #0c0b0e;
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: #ffd166;
+    font-family: inherit;
+    font-size: 11px;
+    outline: none;
+  }
+
+  .copy-btn {
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border: none;
+    border-radius: 6px;
+    padding: 0 12px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .copy-btn:hover {
+    background: rgba(255, 255, 255, 0.22);
+  }
+
+  /* Recipient Letter View */
+  .letter-body {
+    background: #0c0b0e;
+    border: 1px solid rgba(255, 214, 186, 0.18);
+    border-radius: 8px;
+    padding: 16px;
+    font-size: 14px;
+    line-height: 1.6;
+    color: #f7ede2;
+    white-space: pre-wrap;
+    min-height: 120px;
+    max-height: 300px;
+    overflow-y: auto;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+</style>
+</head>
+<body>
+
+  <!-- Flower Switcher (hidden in shared recipient view) -->
+  <div class="flower-options" id="flowerOptions">
+    <button class="active" data-file="assets/flowers/daisy.html" onclick="switchFlower('assets/flowers/daisy.html', this)" title="Daisy">
+      <img src="assets/icons/daisy.png" alt="Daisy icon">
+    </button>
+    <button data-file="assets/flowers/orchids.html" onclick="switchFlower('assets/flowers/orchids.html', this)" title="Orchid">
+      <img src="assets/icons/lily.png" alt="Orchid icon">
+    </button>
+    <button data-file="assets/flowers/rose.html" onclick="switchFlower('assets/flowers/rose.html', this)" title="Rose">
+      <img src="assets/icons/rosem.png" alt="Rose icon">
+    </button>
+  </div>
+
+  <!-- Top-Right Envelope Button -->
+  <button class="envelope-trigger" id="envelopeTrigger" onclick="openEnvelopeModal()">
+    <span>✉️</span>
+    <span id="envelopeTriggerLabel">Add Envelope</span>
+  </button>
+
+  <!-- Composer Modal (Sender View) -->
+  <div class="modal-backdrop" id="composerModal">
+    <div class="envelope-card">
+      <div class="envelope-header">
+        <h2>✉️ Write a Note</h2>
+        <button class="close-btn" onclick="closeModals()">&times;</button>
+      </div>
+      <textarea id="noteInput" placeholder="Write your message here..."></textarea>
+      <div class="modal-actions">
+        <button class="primary-btn" onclick="generateShareLink()">Send &amp; Generate Link</button>
+      </div>
+      <div class="share-box" id="shareBox">
+        <label>Share this link with your friend (opens only this flower &amp; letter):</label>
+        <div class="share-row">
+          <input type="text" id="shareUrlInput" readonly>
+          <button class="copy-btn" id="copyBtn" onclick="copyShareLink()">Copy</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reader Modal (Friend / Shared Link View) -->
+  <div class="modal-backdrop" id="readerModal">
+    <div class="envelope-card">
+      <div class="envelope-header">
+        <h2>💌 A Note For You</h2>
+        <button class="close-btn" onclick="closeModals()">&times;</button>
+      </div>
+      <div class="letter-body" id="letterContent"></div>
+    </div>
+  </div>
+
+  <canvas id="bloomCanvas"></canvas>
+
+<script>
+// === Parse URL Parameters for Shared View ===
+const ALLOWED_FLOWERS = [
+  "assets/flowers/daisy.html",
+  "assets/flowers/orchids.html",
+  "assets/flowers/rose.html"
+];
+
+const urlParams = new URLSearchParams(window.location.search);
+const sharedFlower = urlParams.get("flower");
+const sharedNote = urlParams.get("note");
+const isSharedMode = Boolean(sharedFlower && ALLOWED_FLOWERS.includes(sharedFlower));
+
+let currentHtmlFile = isSharedMode ? sharedFlower : "assets/flowers/daisy.html";
+
+// === Animation Configuration ===
+const CELL_WIDTH = 3;
+const CELL_HEIGHT = 6;
+const FONT_SPEC = '5px Consolas, "Courier New", monospace';
+
+const BG_COLOR = "#000000";
+const BG_DOT_COLOR = "#000000";
+
+const TARGET_HEIGHT_FRACTION = 0.80;
+const BOTTOM_MARGIN_ROWS = 1;
+const MIN_SCALE = 0.15;
+const MAX_SCALE = 3.0;
+
+const GROW_DURATION = 2.2;
+const BLOOM_LAG = 0.65;
+const BLOOM_DURATION = 1.6;
+
+const PETAL_POPS = ["#ff5d8f", "#ff85a1", "#ffd166", "#ff758f", "#c77dff"];
+const LEAF_POPS = ["#38b083", "#52b788", "#80ed99", "#48cae4"];
+
+const canvas = document.getElementById("bloomCanvas");
+const ctx = canvas.getContext("2d", { alpha: false });
+
+let artRows = [];
+let mappedPoints = [];
+let startTime = performance.now() / 1000;
+let loadError = "";
+
+// === Configure UI Mode (Creator vs. Friend) ===
+function initEnvelopeMode() {
+  const flowerOptions = document.getElementById("flowerOptions");
+  const triggerBtn = document.getElementById("envelopeTrigger");
+  const triggerLabel = document.getElementById("envelopeTriggerLabel");
+
+  if (isSharedMode) {
+    // Hide flower selector so friend only sees the chosen flower
+    flowerOptions.classList.add("hidden");
+
+    if (sharedNote !== null && sharedNote.trim() !== "") {
+      triggerLabel.textContent = "Open Letter";
+      document.getElementById("letterContent").textContent = sharedNote;
+      // Automatically open the letter once the bloom finishes growing
+      setTimeout(() => {
+        document.getElementById("readerModal").classList.add("open");
+      }, 2800);
+    } else {
+      // No note included—show only the animation
+      triggerBtn.classList.add("hidden");
+    }
+  }
+}
+
+function openEnvelopeModal() {
+  if (isSharedMode) {
+    document.getElementById("readerModal").classList.add("open");
+  } else {
+    document.getElementById("composerModal").classList.add("open");
+    document.getElementById("noteInput").focus();
+  }
+}
+
+function closeModals() {
+  document.getElementById("composerModal").classList.remove("open");
+  document.getElementById("readerModal").classList.remove("open");
+}
+
+function generateShareLink() {
+  const noteText = document.getElementById("noteInput").value.trim();
+  const shareUrl = new URL(window.location.href.split("?")[0]);
+  shareUrl.searchParams.set("flower", currentHtmlFile);
+  if (noteText) {
+    shareUrl.searchParams.set("note", noteText);
+  }
+
+  const input = document.getElementById("shareUrlInput");
+  input.value = shareUrl.toString();
+  document.getElementById("shareBox").classList.add("visible");
+  input.select();
+}
+
+async function copyShareLink() {
+  const input = document.getElementById("shareUrlInput");
+  const copyBtn = document.getElementById("copyBtn");
+  try {
+    await navigator.clipboard.writeText(input.value);
+    copyBtn.textContent = "Copied!";
+    setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+  } catch {
+    input.select();
+    document.execCommand("copy");
+    copyBtn.textContent = "Copied!";
+    setTimeout(() => { copyBtn.textContent = "Copy"; }, 1800);
+  }
+}
+
+// === Math & Color Helpers ===
+function clamp(val, lo, hi) {
+  return Math.max(lo, Math.min(hi, val));
+}
+
+function smoothstep(edge0, edge1, x) {
+  if (edge1 <= edge0) return x >= edge1 ? 1.0 : 0.0;
+  const t = clamp((x - edge0) / (edge1 - edge0), 0.0, 1.0);
+  return t * t * (3.0 - 2.0 * t);
+}
+
+function hexToRgb(hexColor) {
+  const clean = hexColor.replace("#", "");
+  if (clean.length !== 6) return [230, 230, 230];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16)
+  ];
+}
+
+function rgbToHex(r, g, b) {
+  const toHex = (v) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0");
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`;
+}
+
+function blendHex(c1, c2, t) {
+  const k = clamp(t, 0.0, 1.0);
+  const [r1, g1, b1] = hexToRgb(c1);
+  const [r2, g2, b2] = hexToRgb(c2);
+  return rgbToHex(
+    r1 + (r2 - r1) * k,
+    g1 + (g2 - g1) * k,
+    b1 + (b2 - b1) * k
+  );
+}
+
+// === HTML ASCII Parser ===
+function parseHtmlAscii(rawHtml) {
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(rawHtml, "text/html");
+  const pre = doc.querySelector("pre") || doc.body;
+  const lines = [[]];
+
+  function appendChars(text, color) {
+    const parts = text.split(/\r?\n/);
+    for (let i = 0; i < parts.length; i++) {
+      if (i > 0) lines.push([]);
+      for (const ch of parts[i]) {
+        lines[lines.length - 1].push({ ch, color });
+      }
+    }
+  }
+
+  function walk(node, inheritedColor) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      appendChars(node.textContent || "", inheritedColor);
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+    if (node.tagName === "BR") {
+      lines.push([]);
+      return;
+    }
+
+    let currentColor = inheritedColor;
+    const styleAttr = node.getAttribute("style") || "";
+    const colorMatch = styleAttr.match(/color\s*:\s*(#[0-9a-fA-F]{6})/i);
+    if (colorMatch) {
+      currentColor = colorMatch[1].toLowerCase();
+    } else if (node.hasAttribute("color")) {
+      const attrCol = node.getAttribute("color").trim();
+      if (/^#[0-9a-fA-F]{6}$/.test(attrCol)) {
+        currentColor = attrCol.toLowerCase();
+      }
+    }
+
+    for (const child of node.childNodes) {
+      walk(child, currentColor);
+    }
+  }
+
+  walk(pre, BG_DOT_COLOR);
+
+  while (lines.length > 0 && lines[0].every((cell) => cell.ch === " " || cell.ch === "\u2800")) {
+    lines.shift();
+  }
+  while (lines.length > 0 && lines[lines.length - 1].every((cell) => cell.ch === " " || cell.ch === "\u2800")) {
+    lines.pop();
+  }
+
+  return lines;
+}
+
+// === Map Active ASCII Cells & Bloom Anchors ===
+function buildMappedPoints() {
+  mappedPoints = [];
+  if (!artRows.length) return;
+
+  const rawH = artRows.length;
+  const rawW = artRows.reduce((maxW, row) => Math.max(maxW, row.length), 1);
+
+  const rawActive = [];
+  const bloomCoords = [];
+  const leafCoords = [];
+
+  for (let rIdx = 0; rIdx < rawH; rIdx++) {
+    const nr = rIdx / Math.max(1, rawH - 1);
+    const row = artRows[rIdx];
+    for (let cIdx = 0; cIdx < row.length; cIdx++) {
+      const { ch, color } = row[cIdx];
+      if (ch === " " || ch === "\u2800") continue;
+
+      rawActive.push({ rIdx, cIdx, ch, color });
+      if (nr < 0.45) {
+        bloomCoords.push([rIdx, cIdx]);
+      } else if (nr < 0.88) {
+        leafCoords.push([rIdx, cIdx]);
+      }
+    }
+  }
+
+  const bloomR = bloomCoords.length
+    ? bloomCoords.reduce((sum, p) => sum + p[0], 0) / bloomCoords.length
+    : rawH * 0.25;
+  const bloomC = bloomCoords.length
+    ? bloomCoords.reduce((sum, p) => sum + p[1], 0) / bloomCoords.length
+    : rawW * 0.5;
+
+  const leafR = leafCoords.length
+    ? leafCoords.reduce((sum, p) => sum + p[0], 0) / leafCoords.length
+    : rawH * 0.65;
+  const leafC = leafCoords.length
+    ? leafCoords.reduce((sum, p) => sum + p[1], 0) / leafCoords.length
+    : rawW * 0.5;
+
+  for (const { rIdx, cIdx, ch, color } of rawActive) {
+    const nr = rIdx / Math.max(1, rawH - 1);
+    const nc = cIdx / Math.max(1, rawW - 1);
+    const isBloom = nr < 0.45;
+
+    const ar = isBloom ? bloomR : leafR;
+    const ac = isBloom ? bloomC : leafC;
+
+    const hVal = (Math.imul(rIdx, 73856093) ^ Math.imul(cIdx, 19349663)) & 0xffff;
+    let popCol = null;
+    if (isBloom && hVal % 19 === 0) {
+      popCol = PETAL_POPS[(hVal >> 5) % PETAL_POPS.length];
+    } else if (!isBloom && hVal % 27 === 0) {
+      popCol = LEAF_POPS[(hVal >> 5) % LEAF_POPS.length];
+    }
+
+    const phase = ((rIdx * 0.23) + (cIdx * 0.17)) % (2.0 * Math.PI);
+
+    mappedPoints.push({
+      nr,
+      nc,
+      ar,
+      ac,
+      ch,
+      baseCol: color,
+      isBloom,
+      popCol,
+      phase
+    });
+  }
+}
+
+// === Responsive Layout Calculation ===
+function computeLayout(rows, cols, rawH, rawW) {
+  const desiredH = Math.max(6.0, rows * TARGET_HEIGHT_FRACTION);
+  const scale = clamp(desiredH / Math.max(1, rawH), MIN_SCALE, MAX_SCALE);
+
+  const scaledH = Math.max(1, Math.round(rawH * scale));
+  const scaledW = Math.max(1, Math.round(rawW * scale));
+
+  const bottomRow = Math.max(scaledH, rows - BOTTOM_MARGIN_ROWS);
+  const offsetR = Math.max(0, bottomRow - scaledH);
+  const offsetC = Math.max(0, Math.floor((cols - scaledW) / 2));
+
+  return { scale, offsetR, offsetC };
+}
+
+function resizeCanvas() {
+  const dpr = window.devicePixelRatio || 1;
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+
+  canvas.width = Math.floor(width * dpr);
+  canvas.height = Math.floor(height * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+}
+
+// === Load HTML ASCII File ===
+async function loadFlowerFile(filename) {
+  currentHtmlFile = filename;
+  loadError = "";
+  try {
+    const res = await fetch(filename, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const text = await res.text();
+    artRows = parseHtmlAscii(text);
+    buildMappedPoints();
+    restartTimelapse();
+  } catch (err) {
+    artRows = [];
+    mappedPoints = [];
+    loadError = `Missing or blocked HTML file: ${filename} (serve via http://localhost:8000)`;
+  }
+}
+
+function switchFlower(filename, btn) {
+  document.querySelectorAll(".flower-options button")
+    .forEach((b) => b.classList.remove("active"));
+  btn.classList.add("active");
+  // Hide previously generated share link if user switches flowers
+  document.getElementById("shareBox").classList.remove("visible");
+  loadFlowerFile(filename);
+}
+
+function restartTimelapse() {
+  startTime = performance.now() / 1000;
+}
+
+// === Main Animation Loop ===
+function animateTimelapse(nowMs) {
+  const width = window.innerWidth;
+  const height = window.innerHeight;
+  const cols = Math.max(1, Math.floor(width / CELL_WIDTH));
+  const rows = Math.max(1, Math.floor(height / CELL_HEIGHT));
+
+  ctx.fillStyle = BG_COLOR;
+  ctx.fillRect(0, 0, width, height);
+
+  if (!artRows.length) {
+    ctx.font = '14px Consolas, "Courier New", monospace';
+    ctx.fillStyle = "#ff6677";
+    ctx.fillText(loadError || `Loading ${currentHtmlFile}...`, 32, height - 32);
+    requestAnimationFrame(animateTimelapse);
+    return;
+  }
+
+  const elapsed = (nowMs / 1000) - startTime;
+  const rawH = artRows.length;
+  const rawW = artRows.reduce((maxW, row) => Math.max(maxW, row.length), 1);
+  const { scale, offsetR, offsetC } = computeLayout(rows, cols, rawH, rawW);
+
+  const growthProgress = smoothstep(0.0, GROW_DURATION, elapsed);
+  const frontNr = 1.0 - growthProgress;
+
+  const frameGrid = new Map();
+
+  for (let i = 0; i < mappedPoints.length; i++) {
+    const pt = mappedPoints[i];
+    if (pt.nr < frontNr) continue;
+
+    const bandAge = Math.max(0.0, elapsed - (1.0 - pt.nr) * GROW_DURATION * 0.75);
+    const localGrow = smoothstep(0.0, 0.45, bandAge);
+
+    const bloomStartT = (1.0 - pt.nr) * GROW_DURATION * 0.65 + BLOOM_LAG;
+    const bloomT = smoothstep(bloomStartT, bloomStartT + BLOOM_DURATION, elapsed);
+
+    const radialDr = pt.nr * rawH - pt.ar;
+    const radialDc = pt.nc * rawW - pt.ac;
+    const outwardFactor = 0.25 + 0.75 * bloomT;
+
+    const breathWave = Math.sin(elapsed * 2.1 + pt.phase);
+    let breatheDr, breatheDc;
+    if (pt.isBloom) {
+      breatheDr = 1.2 * breathWave * bloomT;
+      breatheDc = 1.5 * Math.cos(elapsed * 1.9 + pt.phase) * bloomT;
+    } else {
+      breatheDr = 0.55 * breathWave * localGrow;
+      breatheDc = 0.75 * Math.cos(elapsed * 1.6 + pt.phase) * localGrow;
+    }
+
+    const curRawR = pt.ar + radialDr * outwardFactor + breatheDr;
+    const curRawC = pt.ac + radialDc * outwardFactor + breatheDc;
+
+    const gr = Math.round(offsetR + curRawR * scale);
+    const gc = Math.round(offsetC + curRawC * scale);
+
+    if (gr >= 0 && gr < rows && gc >= 0 && gc < cols) {
+      let col = pt.baseCol;
+      if (pt.popCol && bloomT > 0.35) {
+        const popMix =
+          0.65 *
+          smoothstep(0.35, 1.0, bloomT) *
+          (0.7 + 0.3 * (0.5 + 0.5 * breathWave));
+        col = blendHex(col, pt.popCol, popMix);
+      }
+
+      const glow = 0.85 + 0.22 * (0.5 + 0.5 * breathWave) * localGrow;
+      const [rRgb, gRgb, bRgb] = hexToRgb(col);
+      const finalCol = rgbToHex(rRgb * glow, gRgb * glow, bRgb * glow);
+
+      frameGrid.set(gr * cols + gc, { gr, gc, ch: pt.ch, col: finalCol });
+    }
+  }
+
+  ctx.font = FONT_SPEC;
+  ctx.textBaseline = "top";
+
+  for (const cell of frameGrid.values()) {
+    ctx.fillStyle = cell.col;
+    ctx.fillText(cell.ch, cell.gc * CELL_WIDTH, cell.gr * CELL_HEIGHT);
+  }
+
+  requestAnimationFrame(animateTimelapse);
+}
+
+// === Events & Startup ===
+window.addEventListener("resize", resizeCanvas);
+canvas.addEventListener("click", restartTimelapse);
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Escape") closeModals();
+  if (e.code === "Space" && document.activeElement.tagName !== "TEXTAREA") {
+    e.preventDefault();
+    restartTimelapse();
+  }
+});
+
+initEnvelopeMode();
+resizeCanvas();
+loadFlowerFile(currentHtmlFile);
+requestAnimationFrame(animateTimelapse);
+</script>
+</body>
+</html>
