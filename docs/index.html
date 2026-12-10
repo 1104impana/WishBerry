@@ -239,14 +239,13 @@
       }
 
       // Very subtle brightness variation
-      const brightness = Math.random() < 0.008 ? 0.19 : 0.045;
-
+      const brightness = Math.random() < 0.008 ? 0.35 : 0.13;
       bgCtx.fillStyle = `rgba(190, 190, 190, ${brightness})`;
       bgCtx.fillText(column.char, column.x, column.y);
 
       // A faint secondary character below
       if (Math.random() < 0.025) {
-        bgCtx.fillStyle = "rgba(255,255,255,0.09)";
+        bgCtx.fillStyle = "rgba(255,255,255,0.18)";
         bgCtx.fillText(
           randomChar(),
           column.x,
