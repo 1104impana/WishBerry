@@ -854,8 +854,11 @@ const {
         col = blendHex(col, pt.popCol, popMix);
       }
 
-      const glow = 1.15 + 0.30 * (0.5 + 0.5 * breathWave) * localGrow;
-      const [rRgb, gRgb, bRgb] = hexToRgb(col);
+const isMobile = width <= 600;
+
+const glow = (isMobile ? 1.40 : 1.15) +
+    (isMobile ? 0.40 : 0.30) *
+    (0.5 + 0.5 * breathWave) * localGrow;      const [rRgb, gRgb, bRgb] = hexToRgb(col);
       const finalCol = rgbToHex(rRgb * glow, gRgb * glow, bRgb * glow);
       frameGrid.set(gr * cols + gc, { gr, gc, ch: pt.ch, col: finalCol });
     }
