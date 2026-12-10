@@ -1,42 +1,268 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>WishBerrys</title>
-    <link rel="stylesheet" href="style.css">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WishBerry — A Little Wish Sent With Love</title>
+<style>
+  * {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+  }
+
+  html, body {
+    min-height: 100dvh;
+    background: #000000;
+    color: #ffffff;
+    font-family: Consolas, "Courier New", monospace;
+    overflow-x: hidden;
+  }
+
+  #bgAsciiCanvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100dvh;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 1;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    min-height: 100dvh;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 40px 20px 32px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    gap: 14px;
+  }
+
+  .small-heading {
+    font-size: 10px;
+    letter-spacing: 3.5px;
+    text-transform: uppercase;
+    color: #888888;
+  }
+
+  h1 {
+    font-size: clamp(32px, 6vw, 48px);
+    font-weight: 400;
+    letter-spacing: 2px;
+    color: #ffffff;
+  }
+
+  .subtitle {
+    max-width: 400px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #a0a0a0;
+    margin-bottom: 12px;
+  }
+
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 6px;
+  }
+
+  .choice {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 15px;
+    text-decoration: none;
+    color: #ffffff;
+    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    border-radius: 6px;
+    backdrop-filter: blur(3px);
+    transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+  }
+
+  .choice:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.08);
+    border-color: #ffffff;
+  }
+
+  .symbol {
+    font-size: 13px;
+    color: #ffffff;
+    line-height: 1;
+  }
+
+  .choice-text {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .choice-title {
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0.4px;
+    color: #ffffff;
+  }
+
+  .choice small {
+    font-size: 10px;
+    color: #7e7e7e;
+    margin-top: 2px;
+  }
+
+  footer {
+    margin-top: 32px;
+    font-size: 11px;
+    color: #666666;
+    letter-spacing: 0.8px;
+  }
+</style>
 </head>
-
 <body>
-    <main class="container">
+  <canvas id="bgAsciiCanvas"></canvas>
 
-        <p class="small-heading">A LITTLE WISH SENT WITH LOVE</p>
+  <main class="container">
+    <p class="small-heading">A LITTLE WISH SENT WITH LOVE</p>
 
-        <h1>WishBerry</h1>
+    <h1>WishBerry</h1>
 
-        <p class="subtitle">
-            Send a little happiness to someone special.
-        </p>
+    <p class="subtitle">
+      Send a little happiness to someone special.
+    </p>
 
-        <div class="choices">
+    <div class="choices">
+      <a href="flower.html" class="choice">
+        <span class="symbol">✿</span>
+        <span class="choice-text">
+          <span class="choice-title">send flowers</span>
+          <small>a flower and a little note</small>
+        </span>
+      </a>
 
-            <a href="flower.html" class="choice">
-                <span class="symbol">✿</span>
-                <span>send flowers</span>
-                <small>a flower and a little note</small>
-            </a>
+      <a href="#teddy" class="choice">
+        <span class="symbol">♡</span>
+        <span class="choice-text">
+          <span class="choice-title">send a teddy</span>
+          <small>a soft little surprise</small>
+        </span>
+      </a>
+    </div>
 
-            <a href="#teddy" class="choice">
-                <span class="symbol">♡</span>
-                <span>send a teddy</span>
-                <small>a soft little surprise</small>
-            </a>
+    <footer>made to make someone's day</footer>
+  </main>
 
-        </div>
+  
+<script>
+  const bgCanvas = document.getElementById("bgAsciiCanvas");
+  const bgCtx = bgCanvas.getContext("2d");
 
-        <footer>made to make someone's day</footer>
+  const asciiChars = [
+    ".", ":", "-", "+", "=", "*", "#", "%",
+    "@", "~", "/", "\\", "|", "·", "°"
+  ];
 
-    </main>
+  const cellW = 15;
+  const cellH = 20;
+
+  let columns = [];
+  let width = 0;
+  let height = 0;
+  let lastTime = 0;
+
+  function randomChar() {
+    return asciiChars[Math.floor(Math.random() * asciiChars.length)];
+  }
+
+  function initGrid() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    width = window.innerWidth;
+    height = window.innerHeight;
+
+    bgCanvas.width = Math.floor(width * dpr);
+    bgCanvas.height = Math.floor(height * dpr);
+
+    bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const totalColumns = Math.ceil(width / cellW);
+
+    columns = [];
+
+    for (let i = 0; i < totalColumns; i++) {
+      columns.push({
+        x: i * cellW,
+        y: Math.random() * height,
+        speed: 5 + Math.random() * 13,
+        char: randomChar(),
+        changeTime: Math.random() * 2
+      });
+    }
+  }
+
+  function drawAsciiBg(now) {
+    const delta = Math.min((now - (lastTime || now)) / 1000, 0.05);
+    lastTime = now;
+
+    bgCtx.clearRect(0, 0, width, height);
+
+    bgCtx.font = '12px Consolas, "Courier New", monospace';
+    bgCtx.textBaseline = "top";
+
+    for (const column of columns) {
+
+      // Move characters slowly downward
+      column.y += column.speed * delta;
+
+      // Occasionally change the character
+      column.changeTime -= delta;
+
+      if (column.changeTime <= 0) {
+        column.char = randomChar();
+        column.changeTime = 0.8 + Math.random() * 2;
+      }
+
+      // Reset after reaching the bottom
+      if (column.y > height) {
+        column.y = -Math.random() * 100;
+        column.speed = 5 + Math.random() * 13;
+        column.char = randomChar();
+      }
+
+      // Very subtle brightness variation
+      const brightness = Math.random() < 0.008 ? 0.19 : 0.045;
+
+      bgCtx.fillStyle = `rgba(190, 190, 190, ${brightness})`;
+      bgCtx.fillText(column.char, column.x, column.y);
+
+      // A faint secondary character below
+      if (Math.random() < 0.025) {
+        bgCtx.fillStyle = "rgba(255,255,255,0.09)";
+        bgCtx.fillText(
+          randomChar(),
+          column.x,
+          column.y - cellH * 2
+        );
+      }
+    }
+
+    requestAnimationFrame(drawAsciiBg);
+  }
+
+  window.addEventListener("resize", initGrid);
+
+  initGrid();
+  requestAnimationFrame(drawAsciiBg);
+</script>
+  
 </body>
 </html>
